@@ -67,14 +67,14 @@ print("\n선택된 모델:", best_name)
 # 3. Extra Trees 하이퍼파라미터 튜닝
 print("\n===== 하이퍼파라미터 튜닝 =====")
 
-if best_name == "Extra Trees":
-    tuning_model = ExtraTreesRegressor(
-        random_state=42, n_jobs=1
-    )
-else:
-    tuning_model = ExtraTreesRegressor(
-        random_state=42, n_jobs=1
-    )
+# 교차검증 결과 Extra Trees가 가장 우수하여 해당 모델을 튜닝
+if best_name != "Extra Trees":
+    raise ValueError("선택된 모델이 Extra Trees가 아닙니다.")
+
+tuning_model = ExtraTreesRegressor(
+    random_state=42,
+    n_jobs=1
+)
 
 param_dist = {
     "n_estimators": [200, 300, 500],
