@@ -1,61 +1,126 @@
+
 import pandas as pd
 import joblib
 
-from sklearn.model_selection import train_test_split, cross_val_score
-from sklearn.ensemble import RandomForestRegressor, ExtraTreesRegressor, GradientBoostingRegressor
-from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
-from sklearn.pipeline import make_pipeline
-from sklearn.impute import SimpleImputer
+from sklearn.model_selection import (
+    train_test_split,
+    cross_val_score,
+    RandomizedSearchCV
+)
+from sklearn.ensemble import (
+    RandomForestRegressor,
+    ExtraTreesRegressor,
+    GradientBoostingRegressor
+)
+from sklearn.metrics import (
+    r2_score,
+    mean_absolute_error,
+    mean_squared_error
+)
 
-# 데이터 불러오기
+# 1. 데이터 불러오기
 df = pd.read_csv("data/processed_bike.csv")
 
-# 입력 변수와 정답 변수 분리
 X = df.drop(columns=["Rented Bike Count"])
 y = df["Rented Bike Count"]
 
-# 학습용 / 테스트용 데이터 분리
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42
 )
 
-# 비교할 모델
+# 2. 세 가지 알고리즘 비교
 models = {
-    "Random Forest": RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=-1),
-    "Extra Trees": ExtraTreesRegressor(n_estimators=200, random_state=42, n_jobs=-1),
-    "Gradient Boosting": GradientBoostingRegressor(n_estimators=200, random_state=42)
+    "Random Forest": RandomForestRegressor(
+        n_estimators=200, random_state=42, n_jobs=-1
+    ),
+    "Extra Trees": ExtraTreesRegressor(
+        n_estimators=200, random_state=42, n_jobs=-1
+    ),
+    "Gradient Boosting": GradientBoostingRegressor(
+        n_estimators=200, random_state=42
+    )
 }
 
 best_model = None
 best_score = -float("inf")
 best_name = ""
 
-# 모델 학습 및 평가
+print("===== 알고리즘 비교 =====")
+
 for name, model in models.items():
-    model.fit(X_train, y_train)
-    predictions = model.predict(X_test)
+    cv_scores = cross_val_score(
+        model, X_train, y_train, cv=5, scoring="r2"
+    )
 
-    score = r2_score(y_test, predictions)
-    mae = mean_absolute_error(y_test, predictions)
-    rmse = mean_squared_error(y_test, predictions) ** 0.5
+    mean_score = cv_scores.mean()
 
-    cv_scores = cross_val_score(model, X_train, y_train, cv=5, scoring="r2")
+    print(f"\n모델: {name}")
+    print(f"교차검증 평균 R²: {mean_score:.4f}")
 
-    print(f"\n===== {name} =====")
-    print(f"테스트 R²: {score:.4f}")
-    print(f"평균 절대 오차: {mae:.2f}")
-    print(f"평균 제곱근 오차: {rmse:.2f}")
-    print(f"5-Fold 교차검증 평균 R²: {cv_scores.mean():.4f}")
-
-    if score > best_score:
-        best_score = score
+    if mean_score > best_score:
+        best_score = mean_score
         best_model = model
         best_name = name
 
-# 최종 모델 저장
-joblib.dump(best_model, "bike_model.pkl")
+print("\n선택된 모델:", best_name)
 
-print("\n===== 최종 모델 =====")
-print("선택된 모델:", best_name)
-print(f"최종 테스트 R²: {best_score:.4f}")
-print("모델 저장 완료!")
+# 3. Extra Trees 하이퍼파라미터 튜닝
+print("\n===== 하이퍼파라미터 튜닝 =====")
+
+if best_name == "Extra Trees":
+    tuning_model = ExtraTreesRegressor(
+        random_state=42, n_jobs=1
+    )
+else:
+    tuning_model = ExtraTreesRegressor(
+        random_state=42, n_jobs=1
+    )
+
+param_dist = {
+    "n_estimators": [200, 300, 500],
+    "max_depth": [None, 20, 30],
+    "min_samples_split": [2, 5, 10],
+    "min_samples_leaf": [1, 2, 4],
+    "max_features": [0.8, 1.0]
+}
+
+search = RandomizedSearchCV(
+    estimator=tuning_model,
+    param_distributions=param_dist,
+    n_iter=10,
+    cv=3,
+    scoring="r2",
+    n_jobs=-1,
+    random_state=42,
+    verbose=1
+)
+
+search.fit(X_train, y_train)
+
+best_model = search.best_estimator_
+best_model.set_params(n_jobs=-1)
+
+print("\n최적 하이퍼파라미터:")
+print(search.best_params_)
+print(f"튜닝 교차검증 R²: {search.best_score_:.4f}")
+
+# 4. 최종 테스트 평가
+predictions = best_model.predict(X_test)
+
+r2 = r2_score(y_test, predictions)
+mae = mean_absolute_error(y_test, predictions)
+rmse = mean_squared_error(y_test, predictions) ** 0.5
+
+print("\n===== 최종 모델 평가 =====")
+print(f"테스트 R²: {r2:.4f}")
+print(f"평균 절대 오차(MAE): {mae:.2f}")
+print(f"평균 제곱근 오차(RMSE): {rmse:.2f}")
+
+# 5. 최종 모델 저장
+joblib.dump(
+    best_model,
+    "bike_model_compressed.pkl",
+    compress=3
+)
+
+print("\n최종 모델 저장 완료!")

@@ -23,13 +23,26 @@
 - Miniconda
 
 ## 5. 머신러닝 모델
-Random Forest, Extra Trees, Gradient Boosting 모델을 비교하고 Extra Trees Regressor를 최종 모델로 선정했습니다.
+## 모델 학습 및 평가
 
-최종 모델 평가 결과:
-- 테스트 R²: 0.9398
-- MAE: 87.27
-- RMSE: 158.40
+본 프로젝트에서는 Random Forest, Extra Trees, Gradient Boosting 알고리즘의 성능을 비교하고, 교차검증 결과를 바탕으로 Extra Trees 모델을 선정하였다.
 
+이후 RandomizedSearchCV를 활용하여 하이퍼파라미터를 튜닝하였다.
+
+### 최적 하이퍼파라미터
+- n_estimators: 500
+- max_depth: None
+- min_samples_split: 2
+- min_samples_leaf: 1
+- max_features: 1.0
+
+### 최종 모델 평가 결과
+- 튜닝 교차검증 R²: 0.9359
+- 테스트 R²: 0.9394
+- MAE: 87.20
+- RMSE: 158.91
+
+최종 모델은 Joblib을 이용해 압축 저장하였으며, 별도의 서비스 프로그램에서 불러와 사용한다.
 ## 6. 실행 방법
 
 필요한 라이브러리를 설치합니다.
